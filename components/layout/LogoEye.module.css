@@ -1,0 +1,30 @@
+/* Glowing A of the CONNECTA wordmark — same animation as the CONNECTA V2 logo. */
+
+.eye {
+  animation: eyePulse 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.eyeHalo {
+  animation: haloPulse 2.8s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@keyframes eyePulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.78; }
+}
+
+@keyframes haloPulse {
+  0%, 100% { opacity: 0.85; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.82); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eye,
+  .eyeHalo {
+    animation: none;
+  }
+}

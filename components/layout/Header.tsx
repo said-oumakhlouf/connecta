@@ -21,7 +21,7 @@ export default function Header() {
   return (
     <header className="sticky top-0 z-50 border-b border-[#e9eaed] bg-white/95 backdrop-blur-xl">
       <Container className="flex h-15 items-center sm:h-17 md:h-18 lg:h-21.5">
-        <Logo />
+        <Logo glow />
 
         <nav
           className="mx-auto hidden items-center gap-8 text-[13px] font-medium text-muted lg:flex"
