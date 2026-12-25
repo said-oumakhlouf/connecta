@@ -4,7 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, LoaderCircle, Minus, Plus, X } from 'lucide-react';
 import ShippingFields from './ShippingFields';
 import { shopApi } from '@/lib/shop-api';
-import { memberApi, MemberApiError, type MemberProfile } from '@/lib/member-api';
+import { checkAccount } from '@/lib/checkout-account';
+import { memberApi, type MemberProfile } from '@/lib/member-api';
 import type { ShippingAddress, ShippingOptions } from '@/lib/shipping';
 import ProductVisual from '@/components/product/ProductVisual';
 import BrandName from '@/components/layout/BrandName';
@@ -36,7 +37,7 @@ export default function CartDialog() {
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [member, setMember] = useState<MemberProfile | null>(null);
-  const [accountState, setAccountState] = useState<'checking' | 'ready' | 'error'>('checking');
+  const [accountState, setAccountState] = useState<'checking' | 'ready' | 'unavailable'>('checking');
   const [accountRetry, setAccountRetry] = useState(0);
   const lastMemberEmail = useRef<string | null>(null);
   const [shippingAddress, setShippingAddress] = useState<ShippingAddress>({ country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '' });
@@ -59,33 +60,36 @@ export default function CartDialog() {
     if (cartOpenVersion === 0) return;
     let active = true;
     setAccountState('checking');
-    void memberApi.me().then(profile => {
+    void checkAccount(() => memberApi.me()).then(check => {
       if (!active) return;
-      lastMemberEmail.current = profile.email;
-      setMember(profile);
-      setCustomerEmail(profile.email);
-      setCustomerName(profile.customerName ?? '');
-      setShippingAddress(profile.shippingAddress ?? {
-        country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '',
-      });
-      setAccountState('ready');
-    }).catch(error => {
-      if (!active) return;
-      if (error instanceof MemberApiError && error.status === 401) {
-        // Clear old member details after logout or session expiry, not guest form entries.
-        if (lastMemberEmail.current) {
-          setCustomerEmail('');
-          setCustomerName('');
-          setShippingAddress({
-            country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '',
-          });
-        }
-        lastMemberEmail.current = null;
-        setMember(null);
+      if (check.state === 'member') {
+        const { profile } = check;
+        lastMemberEmail.current = profile.email;
+        setMember(profile);
+        setCustomerEmail(profile.email);
+        setCustomerName(profile.customerName ?? '');
+        setShippingAddress(profile.shippingAddress ?? {
+          country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '',
+        });
         setAccountState('ready');
-      } else {
-        setAccountState('error');
+        return;
       }
+      setMember(null);
+      if (check.state === 'unavailable') {
+        // Keep the form as it is: the order simply goes through the guest checkout.
+        setAccountState('unavailable');
+        return;
+      }
+      // Clear old member details after logout or session expiry, not guest form entries.
+      if (lastMemberEmail.current) {
+        setCustomerEmail('');
+        setCustomerName('');
+        setShippingAddress({
+          country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '',
+        });
+      }
+      lastMemberEmail.current = null;
+      setAccountState('ready');
     });
     return () => { active = false; };
   }, [cartOpenVersion, accountRetry]);
@@ -101,12 +105,12 @@ export default function CartDialog() {
     !productError &&
     (hasCheckoutAttempt || (!unavailable && !insufficientStock)) &&
     !isSubmitting &&
-    accountState === 'ready';
+    accountState !== 'checking';
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (shippingFee === undefined) return;
-    if (accountState !== 'ready') return;
+    if (accountState === 'checking') return;
     void submitOrder({ customerName, customerEmail, shippingAddress, expectedShippingFee: shippingFee }, !!member);
   }
 
@@ -277,11 +281,11 @@ export default function CartDialog() {
               {accountState === 'checking' && (
                 <p role="status" className="text-xs text-[#72767f]">Vérification de votre compte…</p>
               )}
-              {accountState === 'error' && (
-                <div role="alert" className="rounded-xl bg-[#fff1f0] p-3 text-xs text-[#ae302a]">
-                  Impossible de vérifier votre session. Réessayez avant de payer.
+              {accountState === 'unavailable' && (
+                <div role="status" className="rounded-xl bg-[#f7f8fa] p-3 text-xs leading-5 text-[#4a4f58]">
+                  Votre compte n’a pas pu être vérifié. Vous pouvez commander en invité.
                   <button type="button" className="ml-2 font-semibold underline" onClick={() => setAccountRetry(value => value + 1)}>
-                    Réessayer
+                    Vérifier à nouveau
                   </button>
                 </div>
               )}
