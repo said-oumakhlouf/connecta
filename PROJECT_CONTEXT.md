@@ -7,8 +7,10 @@
 
 ## État constaté dans le dépôt
 - Catalogue/stock distant : `GET /products/hoco-ew75` ; panier Solo/Duo, limite de 10 unités.
-- Le code de `lib/shop-api.ts` utilise encore `POST /orders` (ancien parcours sans paiement).
-- Le backend possède aussi des routes Stripe et membres : ne pas supposer qu'elles sont déjà intégrées au frontend sans vérifier le code.
+- Paiement Stripe Checkout **en test uniquement** : `POST /payments/checkout` pour les invités, `POST /members/checkout` pour les membres, retour sur `/paiement`.
+- Espace membre sur `/compte` (lien à usage unique, cookie HttpOnly) et administration sur `/admin`.
+- Si `/members/me` est indisponible, la commande passe en invité (`lib/checkout-account.ts`).
+- Sans `NEXT_PUBLIC_API_URL`, le site est une vitrine (`HAS_API` dans `lib/api-config.ts`).
 - Fichiers utiles : `components/shop/ShopProvider.tsx`, `components/shop/CartDialog.tsx`, `lib/shop-api.ts`, `lib/shop-pricing.ts`, `data/offers.ts`.
 - Variables : `NEXT_PUBLIC_API_URL` pour l'adresse publique de l'API ; jamais de secret dans `NEXT_PUBLIC_*`.
 
