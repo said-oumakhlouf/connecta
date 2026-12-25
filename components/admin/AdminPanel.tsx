@@ -19,8 +19,10 @@ import {
   useState,
   type FormEvent,
 } from 'react';
+import DemoNotice from '@/components/layout/DemoNotice';
 import Logo from '@/components/layout/Logo';
 import BrandName from '@/components/layout/BrandName';
+import { HAS_API } from '@/lib/api-config';
 import {
   adminApi,
   AdminApiError,
@@ -308,6 +310,11 @@ export default function AdminPanel() {
           <p className={styles.muted}>
             Retrouvez vos commandes et gérez votre stock <BrandName />.
           </p>
+          {!HAS_API ? (
+            <DemoNotice>
+              L’administration n’est pas activée sur ce site.
+            </DemoNotice>
+          ) : (
           <form onSubmit={login} className={styles.loginForm}>
             <label htmlFor="admin-password">Mot de passe administrateur</label>
             <input
@@ -334,6 +341,7 @@ export default function AdminPanel() {
               {loading ? 'Connexion…' : 'Se connecter'}
             </button>
           </form>
+          )}
           <a href="/" className={styles.backLink}>
             <ArrowLeft size={15} /> Retour à la boutique
           </a>

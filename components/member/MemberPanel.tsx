@@ -18,7 +18,9 @@ import {
   Package,
   RefreshCw,
 } from 'lucide-react';
+import DemoNotice from '@/components/layout/DemoNotice';
 import Logo from '@/components/layout/Logo';
+import { HAS_API } from '@/lib/api-config';
 import ReservationStatus from '@/components/admin/ReservationStatus';
 import {
   memberApi,
@@ -63,6 +65,7 @@ export default function MemberPanel() {
   }, []);
 
   useEffect(() => {
+    if (!HAS_API) return;
     let active = true;
     const candidate =
       new URLSearchParams(window.location.hash.slice(1)).get('connexion') ??
@@ -221,7 +224,11 @@ export default function MemberPanel() {
             {message}
           </p>
         )}
-        {!profile ? (
+        {!HAS_API ? (
+          <DemoNotice>
+            L’espace membre n’est pas activé sur ce site.
+          </DemoNotice>
+        ) : !profile ? (
           <section className="mt-8 max-w-lg rounded-2xl border border-[#e9eaed] bg-white p-6 sm:p-8">
             {token ? (
               <>

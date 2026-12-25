@@ -10,6 +10,8 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { SHOWCASE_PRODUCT } from '@/data/showcase';
+import { HAS_API } from '@/lib/api-config';
 import { OFFERS, type Cart, type Offer, type OfferId } from '@/data/offers';
 import {
   shopApi,
@@ -64,6 +66,11 @@ export default function ShopProvider({ children }: { children: ReactNode }) {
   const loadSequence = useRef(0);
 
   const refreshProduct = useCallback(async () => {
+    if (!HAS_API) {
+      setProduct(SHOWCASE_PRODUCT);
+      setProductLoading(false);
+      return;
+    }
     const sequence = ++loadSequence.current;
     setProductLoading(true);
     setProductError(null);

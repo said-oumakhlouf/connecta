@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, LoaderCircle, Minus, Plus, X } from 'lucide-react';
 import ShippingFields from './ShippingFields';
 import { shopApi } from '@/lib/shop-api';
+import DemoNotice from '@/components/layout/DemoNotice';
+import { HAS_API } from '@/lib/api-config';
 import { checkAccount } from '@/lib/checkout-account';
 import { memberApi, type MemberProfile } from '@/lib/member-api';
 import type { ShippingAddress, ShippingOptions } from '@/lib/shipping';
@@ -151,7 +153,11 @@ export default function CartDialog() {
           </button>
         </div>
 
-        {cart && cartOffer ? (
+        {!HAS_API ? (
+          <DemoNotice>
+            Les commandes et le paiement ne sont pas activés sur ce site.
+          </DemoNotice>
+        ) : cart && cartOffer ? (
           <form onSubmit={handleSubmit} aria-busy={isSubmitting}>
             <div className="mt-6 flex items-center gap-3 rounded-2xl bg-[#f7f8fa] p-3 sm:gap-4 sm:p-4">
               <div className="h-18 w-18 shrink-0 overflow-hidden rounded-xl bg-white">

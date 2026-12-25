@@ -1,6 +1,37 @@
-# CONNECTA — frontend
+# CONNECTA
 
-Landing page et panier Next.js + TypeScript + Tailwind CSS, connectés au backend `connecta-api`.
+Boutique en ligne d'écouteurs sans fil, de la fiche produit au suivi de commande.
+Projet personnel : le site est ici, l'API NestJS est dans
+[connecta-api](https://github.com/said-oumakhlouf/connecta-api).
+
+[Voir la démo](https://connecta-beta-black.vercel.app) : la version en ligne est une vitrine,
+la commande se teste en local avec Stripe en mode test.
+
+![Page d'accueil de CONNECTA](docs/accueil.jpg)
+
+## Fonctionnalités
+
+- **Achat** : offres Solo et Duo, panier, adresse et frais de livraison, paiement Stripe Checkout.
+- **Compte membre** : connexion par lien reçu par email, historique, reprise ou annulation d'une réservation.
+- **Administration** : commandes, stock, expéditions et bilan mensuel.
+
+| Panier | Administration |
+| --- | --- |
+| ![Panier avec livraison](docs/panier.jpg) | ![Tableau de bord administrateur](docs/administration.jpg) |
+
+## Choix techniques
+
+- **Les montants viennent du serveur.** Le site affiche une estimation, l'API recalcule prix, remises et livraison.
+- **Pas de survente.** Le stock est réservé pendant le paiement, puis rendu en cas d'annulation ou d'expiration.
+- **Pas de double commande.** Une clé de tentative permet de réessayer après une coupure sans créer de seconde réservation.
+- **Pas de mot de passe ni de jeton côté navigateur.** Le lien de connexion sert une fois, la session est un cookie HttpOnly.
+- **Un compte indisponible ne bloque pas l'achat.** Si la session ne peut pas être vérifiée, la commande passe en invité.
+- **Les réponses de l'API sont vérifiées** à l'exécution avant d'être affichées.
+
+## Stack
+
+Next.js 15 (App Router, export statique), React 19, TypeScript, Tailwind CSS 4.
+Tests avec le lanceur intégré à Node.js, typage, tests et build vérifiés par GitHub Actions.
 
 ## Développement local
 
@@ -40,16 +71,16 @@ Le total affiché inclut automatiquement l'offre Duo pour les quantités paires 
 impaires : 1 = 35 €, 2 = 60 €, 3 = 95 €, 4 = 120 € avec les tarifs actuels.
 Les prix et remises de la commande sont calculés par le backend.
 Le panier permet de commander le stock disponible, avec un maximum de 10 paires
-par commande : 20 paires en stock autorisent 20 Solo ou 10 packs Duo.
+par commande : 10 Solo ou 5 packs Duo.
 En cas de stock insuffisant ou de produit modifié, le panier est conservé et sa
 disponibilité est actualisée. Une requête échouée n'est pas relancée automatiquement.
 La validation est bloquée pendant l'envoi, le chargement et lorsque le stock est insuffisant.
 
 **Cette intégration accepte uniquement les clés Stripe de test.** Aucune somme réelle
 n'est débitée. Sans les clés de test et le webhook configurés côté backend, le
-paiement est indisponible et aucun stock n'est réservé. Aucun email automatique
-n'est envoyé par CONNECTA. Les frais de livraison et les remboursements restent
-à développer avant une mise en vente réelle.
+paiement est indisponible et aucun stock n'est réservé. Aucun email
+de confirmation de commande n'est envoyé. Les remboursements restent à développer et
+les tarifs de livraison à confirmer avant une mise en vente réelle.
 
 Une réponse réseau perdue peut être réessayée avec le même panier et les mêmes
 coordonnées : la clé conservée dans l'onglet évite une seconde réservation.
@@ -61,7 +92,8 @@ Voir [la configuration Stripe du backend](https://github.com/said-oumakhlouf/con
 Définir `NEXT_PUBLIC_API_URL` avec l'adresse HTTPS du backend **avant le build**.
 Cette adresse est publique et ne doit contenir aucun secret. Elle est intégrée
 au JavaScript généré : changer sa valeur nécessite un nouveau build.
-Sans adresse configurée en production, l'enregistrement des commandes est indisponible.
+Sans adresse configurée en production, le site devient une vitrine : les pages restent
+consultables et un message explique que la commande, le compte et l'admin sont désactivés.
 Renseigner aussi l'origine HTTPS du frontend dans `CORS_ORIGINS` côté backend.
 
 `npm run build` génère un site statique dans `out/`.
@@ -153,7 +185,7 @@ La page affiche les commandes de l’email vérifié, leurs montants, détails e
 réservations avec un compteur. Elle propose de reprendre le paiement ou
 d’annuler une réservation UNPAID, avec confirmation. Les données sont relues
 toutes les 15 secondes dans l’onglet visible. Les commandes payées n’offrent pas
-ces actions. La livraison et le numéro de suivi restent à ajouter.
+ces actions. Le suivi de livraison y est affiché dès que l’admin le renseigne.
 
 Pour tester : appliquer la migration du backend, définir
 `MEMBER_EMAIL_MODE=console` dans son `.env`, puis redémarrer le backend.
