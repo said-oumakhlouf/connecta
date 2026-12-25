@@ -2,6 +2,7 @@ import { ArrowUpRight } from 'lucide-react';
 
 import Container from '@/components/layout/Container';
 import Logo from '@/components/layout/Logo';
+import BrandName from '@/components/layout/BrandName';
 import { PRODUCTS } from '@/data/products';
 import { SITE } from '@/data/site';
 
@@ -22,7 +23,7 @@ export default function Footer() {
 
           <a
             href="/#produit"
-            className="inline-flex items-center gap-2 text-[10px] font-semibold text-[#17191d] transition hover:opacity-60 md:text-xs"
+            className="font-heading inline-flex items-center gap-2 text-[10px] font-semibold text-[#17191d] transition hover:opacity-60 md:text-xs"
           >
             Découvrir les {product.name}
             <ArrowUpRight size={15} />
@@ -31,9 +32,11 @@ export default function Footer() {
 
         <div className="flex flex-wrap justify-between gap-3.75 border-t border-[#e9eaed] py-5.75 pb-25 text-[8px] text-[#9196a0] md:flex-nowrap md:pb-5.75 md:text-[9px] 2xl:text-[10px]">
           <span>
-            © {new Date().getFullYear()} {SITE.name}
+            © {new Date().getFullYear()} <BrandName />
           </span>
-
+          <a href="/admin" className="transition hover:text-[#17191d]">
+            Administration
+          </a>
         </div>
       </Container>
     </footer>

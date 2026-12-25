@@ -14,3 +14,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Verify admin and payment static exports
+        run: |
+          test -f out/admin.html
+          test -f out/paiement.html
+          test -f out/compte.html

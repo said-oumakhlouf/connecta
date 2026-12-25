@@ -1,20 +1,22 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
-import { Manrope } from 'next/font/google';
+import { Inter, Montserrat } from 'next/font/google';
 
-import CartDialog from '@/components/shop/CartDialog';
-import Footer from '@/components/layout/Footer';
-import Header from '@/components/layout/Header';
-import MobileOrder from '@/components/shop/MobileOrder';
-import ShopProvider from '@/components/shop/ShopProvider';
+import SiteShell from '@/components/layout/SiteShell';
 import { SITE } from '@/data/site';
 
 import './globals.css';
 
-const manrope = Manrope({
+const montserrat = Montserrat({
   subsets: ['latin'],
   display: 'swap',
-  variable: '--font-manrope',
+  variable: '--font-montserrat',
+});
+
+const inter = Inter({
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--font-inter',
 });
 
 export const metadata: Metadata = {
@@ -28,18 +30,9 @@ type RootLayoutProps = Readonly<{
 
 export default function RootLayout({ children }: RootLayoutProps) {
   return (
-    <html lang="fr" className={manrope.variable}>
+    <html lang="fr" className={`${montserrat.variable} ${inter.variable}`}>
       <body>
-        <ShopProvider>
-          <Header />
-
-          {children}
-
-          <Footer />
-
-          <MobileOrder />
-          <CartDialog />
-        </ShopProvider>
+        <SiteShell>{children}</SiteShell>
       </body>
     </html>
   );

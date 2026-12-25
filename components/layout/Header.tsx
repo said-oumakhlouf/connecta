@@ -1,12 +1,12 @@
 'use client';
 
-import { Menu, ShoppingBag, X } from 'lucide-react';
+import { Menu, ShoppingBag, UserRound, X } from 'lucide-react';
 import { useState } from 'react';
 
 import Container from '@/components/layout/Container';
 import Logo from '@/components/layout/Logo';
+import BrandName from '@/components/layout/BrandName';
 import { useShop } from '@/components/shop/ShopProvider';
-import { SITE } from '@/data/site';
 
 const NAVIGATION = [
   {
@@ -14,7 +14,7 @@ const NAVIGATION = [
     href: '/#produit',
   },
   {
-    label: `Pourquoi ${SITE.name} ?`,
+    label: <>Pourquoi <BrandName /> ?</>,
     href: '/#brand',
   },
   {
@@ -48,6 +48,9 @@ export default function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-2.5 sm:gap-3 lg:ml-0 lg:gap-5">
+          <a href="/compte" aria-label="Mon compte et mes commandes" className="grid size-9 place-items-center rounded-full transition hover:bg-[#f5f6f8]">
+            <UserRound size={19} strokeWidth={1.7} />
+          </a>
           <button
             type="button"
             onClick={openCart}

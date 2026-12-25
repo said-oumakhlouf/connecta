@@ -1,11 +1,19 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
-import { ArrowRight, Check, LoaderCircle, Minus, Plus, X } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { ArrowRight, LoaderCircle, Minus, Plus, X } from 'lucide-react';
+import ShippingFields from './ShippingFields';
+import { shopApi } from '@/lib/shop-api';
+import DemoNotice from '@/components/layout/DemoNotice';
+import { HAS_API } from '@/lib/api-config';
+import { checkAccount } from '@/lib/checkout-account';
+import { memberApi, type MemberProfile } from '@/lib/member-api';
+import type { ShippingAddress, ShippingOptions } from '@/lib/shipping';
 import ProductVisual from '@/components/product/ProductVisual';
+import BrandName from '@/components/layout/BrandName';
 import { useShop } from '@/components/shop/ShopProvider';
 import { PRODUCTS } from '@/data/products';
-import { formatPrice } from '@/lib/shop-pricing';
+import { formatPrice, MAX_ORDER_UNITS } from '@/lib/shop-pricing';
 
 export default function CartDialog() {
   const {
@@ -20,8 +28,9 @@ export default function CartDialog() {
     productLoading,
     productError,
     orderError,
-    receipt,
     isSubmitting,
+    hasCheckoutAttempt,
+    cartOpenVersion,
     closeCart,
     submitOrder,
     refreshProduct,
@@ -29,19 +38,82 @@ export default function CartDialog() {
   } = useShop();
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
+  const [member, setMember] = useState<MemberProfile | null>(null);
+  const [accountState, setAccountState] = useState<'checking' | 'ready' | 'unavailable'>('checking');
+  const [accountRetry, setAccountRetry] = useState(0);
+  const lastMemberEmail = useRef<string | null>(null);
+  const [shippingAddress, setShippingAddress] = useState<ShippingAddress>({ country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '' });
+  const [shippingOptions, setShippingOptions] = useState<ShippingOptions | null>(null);
+  const [shippingError, setShippingError] = useState('');
+  const [shippingRefresh, setShippingRefresh] = useState(0);
+  useEffect(() => {
+    let active = true;
+    setShippingError('');
+    setShippingOptions(null);
+    void shopApi.shippingOptions().then(options => {
+      if (!active) return;
+      setShippingOptions(options);
+      setShippingAddress(current => options.destinations.some(d => d.country === current.country) || !options.destinations[0]
+        ? current : { ...current, country: options.destinations[0].country, postalCode: '', region: options.destinations[0].country === 'CA' ? 'QC' : '' });
+    }).catch(() => { if (active) setShippingError('Impossible de charger les frais de livraison.'); });
+    return () => { active = false; };
+  }, [shippingRefresh]);
+  useEffect(() => {
+    if (cartOpenVersion === 0) return;
+    let active = true;
+    setAccountState('checking');
+    void checkAccount(() => memberApi.me()).then(check => {
+      if (!active) return;
+      if (check.state === 'member') {
+        const { profile } = check;
+        lastMemberEmail.current = profile.email;
+        setMember(profile);
+        setCustomerEmail(profile.email);
+        setCustomerName(profile.customerName ?? '');
+        setShippingAddress(profile.shippingAddress ?? {
+          country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '',
+        });
+        setAccountState('ready');
+        return;
+      }
+      setMember(null);
+      if (check.state === 'unavailable') {
+        // Keep the form as it is: the order simply goes through the guest checkout.
+        setAccountState('unavailable');
+        return;
+      }
+      // Clear old member details after logout or session expiry, not guest form entries.
+      if (lastMemberEmail.current) {
+        setCustomerEmail('');
+        setCustomerName('');
+        setShippingAddress({
+          country: 'FR', line1: '', line2: '', city: '', postalCode: '', region: '',
+        });
+      }
+      lastMemberEmail.current = null;
+      setAccountState('ready');
+    });
+    return () => { active = false; };
+  }, [cartOpenVersion, accountRetry]);
+
+  const shippingFee = shippingOptions?.destinations.find(d => d.country === shippingAddress.country)?.fee;
   const unavailable = product && (!product.active || product.stock === 0);
   const insufficientStock = product && cartCount > product.stock;
   const canSubmit =
+    shippingFee !== undefined &&
+    cartCount <= MAX_ORDER_UNITS &&
     !!product &&
     !productLoading &&
     !productError &&
-    !unavailable &&
-    !insufficientStock &&
-    !isSubmitting;
+    (hasCheckoutAttempt || (!unavailable && !insufficientStock)) &&
+    !isSubmitting &&
+    accountState !== 'checking';
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    void submitOrder({ customerName, customerEmail });
+    if (shippingFee === undefined) return;
+    if (accountState === 'checking') return;
+    void submitOrder({ customerName, customerEmail, shippingAddress, expectedShippingFee: shippingFee }, !!member);
   }
 
   return (
@@ -61,13 +133,13 @@ export default function CartDialog() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <span className="text-[9px] font-bold tracking-[1.5px] text-[#90959e]">
-              CONNECTA
+              <BrandName />
             </span>
             <h2
               id="cart-title"
               className="mt-1 text-[26px] font-medium tracking-[-1.2px]"
             >
-              {receipt ? 'Commande enregistrée' : 'Votre panier'}
+              Votre panier
             </h2>
           </div>
           <button
@@ -81,47 +153,10 @@ export default function CartDialog() {
           </button>
         </div>
 
-        {receipt ? (
-          <div role="status" aria-live="polite">
-            <div className="mx-auto mb-5 mt-7 grid size-14 place-items-center rounded-full bg-[#edf2ff] text-[#235bfa]">
-              <Check size={25} />
-            </div>
-            <div className="text-center">
-              <h3 className="text-xl font-semibold">
-                Merci, {receipt.customerName}.
-              </h3>
-              <p className="mt-3 text-sm leading-6 text-[#72767f]">
-                Votre commande de{' '}
-                {receipt.items.reduce((sum, item) => sum + item.quantity, 0)}{' '}
-                paire(s) a bien été enregistrée.
-              </p>
-            </div>
-            <dl className="mt-6 space-y-4 rounded-2xl bg-[#f7f8fa] p-4 text-sm">
-              <div>
-                <dt className="text-[#72767f]">Numéro de commande</dt>
-                <dd className="mt-1 break-all font-medium">{receipt.id}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#72767f]">Total</dt>
-                <dd className="font-semibold">{formatPrice(receipt.total)}</dd>
-              </div>
-              <div className="flex justify-between gap-4">
-                <dt className="text-[#72767f]">Statut</dt>
-                <dd>En attente</dd>
-              </div>
-            </dl>
-            <p className="mt-4 text-center text-xs leading-5 text-[#72767f]">
-              Aucun paiement n’a été effectué. Le paiement et la livraison
-              seront proposés lors d’une prochaine étape.
-            </p>
-            <button
-              type="button"
-              onClick={closeCart}
-              className="mt-6 flex w-full items-center justify-between rounded-full bg-[#17191d] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#235bfa]"
-            >
-              Continuer mes achats <ArrowRight size={15} />
-            </button>
-          </div>
+        {!HAS_API ? (
+          <DemoNotice>
+            Les commandes et le paiement ne sont pas activés sur ce site.
+          </DemoNotice>
         ) : cart && cartOffer ? (
           <form onSubmit={handleSubmit} aria-busy={isSubmitting}>
             <div className="mt-6 flex items-center gap-3 rounded-2xl bg-[#f7f8fa] p-3 sm:gap-4 sm:p-4">
@@ -194,6 +229,10 @@ export default function CartDialog() {
                   ? `${product.stock} paire(s) en stock`
                   : null}
             </div>
+            <p className="mt-2 text-xs text-[#72767f]">
+              Maximum 10 paires par commande (5 packs Duo). Une seule réservation
+              non payée par email : annulez-la avant de changer votre commande.
+            </p>
             {(productError || unavailable || insufficientStock) && (
               <div
                 role="alert"
@@ -227,9 +266,9 @@ export default function CartDialog() {
               )}
               <div className="flex items-end justify-between">
                 <div>
-                  <span className="block text-[#72767f]">Total</span>
+                  <span className="block text-[#72767f]">Sous-total des articles</span>
                   <span className="mt-1 block text-[10px] text-[#a0a5ad]">
-                    Hors livraison
+                    Livraison calculée selon la destination
                   </span>
                 </div>
                 <strong className="text-[30px] font-semibold tracking-[-1.5px]">
@@ -245,6 +284,22 @@ export default function CartDialog() {
               <legend className="mb-4 text-sm font-semibold">
                 Vos coordonnées
               </legend>
+              {accountState === 'checking' && (
+                <p role="status" className="text-xs text-[#72767f]">Vérification de votre compte…</p>
+              )}
+              {accountState === 'unavailable' && (
+                <div role="status" className="rounded-xl bg-[#f7f8fa] p-3 text-xs leading-5 text-[#4a4f58]">
+                  Votre compte n’a pas pu être vérifié. Vous pouvez commander en invité.
+                  <button type="button" className="ml-2 font-semibold underline" onClick={() => setAccountRetry(value => value + 1)}>
+                    Vérifier à nouveau
+                  </button>
+                </div>
+              )}
+              {member && accountState === 'ready' && (
+                <p className="text-xs text-[#235bfa]">
+                  {member.customerName ? 'Connecté à CONNECTA : vos coordonnées ont été récupérées depuis votre dernière commande payée.' : 'Connecté à CONNECTA : votre adresse email est déjà renseignée.'}
+                </p>
+              )}
               <div>
                 <label
                   htmlFor="customer-name"
@@ -280,11 +335,29 @@ export default function CartDialog() {
                   required
                   maxLength={254}
                   value={customerEmail}
+                  readOnly={!!member}
                   onChange={(event) => setCustomerEmail(event.target.value)}
                   className="w-full rounded-xl border border-[#e0e3e8] bg-white px-4 py-3 text-base outline-none focus:border-[#235bfa] focus:ring-2 focus:ring-[#235bfa20]"
                 />
               </div>
+              {member && (
+                <p className="text-xs text-[#72767f]">
+                  Adresse email liée à votre compte. Pour acheter avec une autre adresse,{' '}
+                  <a href="/compte" className="font-medium underline">changez de compte</a>.
+                </p>
+              )}
             </fieldset>
+
+            <ShippingFields address={shippingAddress} options={shippingOptions} onChange={setShippingAddress} disabled={isSubmitting || !shippingOptions} />
+            <div className="mt-5 space-y-3 rounded-2xl bg-[#f7f8fa] p-4 text-sm" aria-live="polite">
+              <div className="flex justify-between gap-3"><span>Livraison</span><strong>{shippingFee === undefined ? 'Indisponible' : formatPrice(shippingFee)}</strong></div>
+              <div className="flex justify-between gap-3 border-t border-[#e0e3e8] pt-3 text-lg"><span>Total à payer</span><strong>{shippingFee === undefined ? '—' : formatPrice(cartTotal + shippingFee)}</strong></div>
+              <p className="text-xs text-[#72767f]">Montants en euros, livraison incluse.</p>
+              {shippingOptions?.provisional && <p className="text-xs text-[#72767f]">Tarifs de livraison provisoires pour les essais.</p>}
+              {shippingError && <p role="alert" className="text-[#ae302a]">{shippingError}</p>}
+              {shippingOptions?.destinations.length === 0 && <p>Aucune destination disponible pour le moment.</p>}
+              <button type="button" disabled={isSubmitting} className="text-xs underline" onClick={() => setShippingRefresh(v => v + 1)}>Actualiser les frais de livraison</button>
+            </div>
 
             {orderError && (
               <p
@@ -294,12 +367,22 @@ export default function CartDialog() {
                 {orderError}
               </p>
             )}
+            {hasCheckoutAttempt && (
+              <p className="mt-3 text-xs leading-5 text-[#72767f]">
+                Une tentative existe déjà. Réessayez avec les mêmes coordonnées
+                et quantités pour la reprendre, ou{' '}
+                <a href="/paiement?retour=1" className="underline">
+                  vérifiez votre réservation
+                </a>
+                .
+              </p>
+            )}
             <button
               type="submit"
               disabled={!canSubmit}
               className="mt-5 flex w-full items-center justify-between rounded-full bg-[#235bfa] px-6 py-4 text-sm font-semibold text-white transition hover:bg-[#1645cf] disabled:cursor-default disabled:opacity-45"
             >
-              {isSubmitting ? 'Enregistrement…' : 'Enregistrer ma commande'}
+              {isSubmitting ? 'Préparation du paiement…' : 'Passer au paiement'}
               {isSubmitting ? (
                 <LoaderCircle size={17} className="animate-spin" />
               ) : (
@@ -307,7 +390,8 @@ export default function CartDialog() {
               )}
             </button>
             <p className="mt-3 text-center text-[11px] leading-5 text-[#8b9098]">
-              Commande enregistrée sans paiement à cette étape.
+              Paiement Stripe en mode test : aucun débit réel. Articles réservés
+              environ 30 minutes.
             </p>
             <button
               type="button"
